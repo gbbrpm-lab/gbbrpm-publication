@@ -3,8 +3,9 @@
 Source files and compiled PDF for **Paper 1**, prepared for *Reliability Engineering & System Safety* (Elsevier):
 
 > **Receiving-State Risk Brackets and Two-Stage Deterministic Certified Top-$k$ Screening on Directed Acyclic Graphs: A Pre-Registered Empirical Benchmark**  
-> John Cyril G. Espina\*, Glenn Mark R. Anino, Den Jester B. Antonio, John Jaybird L. Casia, and Sophia Marie M. Flores  
-> Department of Computer Science, College of Information Technology and Computing, University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro City, Philippines
+> John Cyril G. Espina\*, Glenn Mark R. Anino, Den Jester B. Antonio, John Jaybird L. Casia, Sophia Marie M. Flores, Junar A. Landicho, and Junrie Matias  
+> Department of Computer Science, College of Information Technology and Computing, University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro City, Philippines  
+> Department of Computer Science, Caraga State University, Butuan City, Philippines
 
 - **Document class:** `elsarticle` (`5p,times,twocolumn,authoryear`), 17 pages, `elsarticle-harv` bibliography style
 - **Compiled manuscript:** [`paper1_elsevier.pdf`](paper1_elsevier.pdf)

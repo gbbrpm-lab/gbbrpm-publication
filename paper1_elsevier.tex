@@ -1,0 +1,486 @@
+\documentclass[5p,times,twocolumn,authoryear]{elsarticle}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[expansion=false]{microtype}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+
+\journal{Reliability Engineering \& System Safety}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Receiving-State Risk Brackets and Two-Stage Deterministic Certified Top-\texorpdfstring{$k$}{k} Screening on Directed Acyclic Graphs: A Pre-Registered Empirical Benchmark}
+
+\author[ustp]{John Cyril G. Espina\corref{cor1}}
+\ead{espina.johncyril@ustp.edu.ph}
+\author[ustp]{Glenn Mark R. Anino}
+\author[ustp]{Den Jester B. Antonio}
+\author[ustp]{John Jaybird L. Casia}
+\author[ustp]{Sophia Marie M. Flores}
+
+\cortext[cor1]{Corresponding author.}
+\affiliation[ustp]{organization={Department of Computer Science, College of Information Technology and Computing, University of Science and Technology of Southern Philippines},
+            city={Cagayan de Oro City},
+            postcode={9000},
+            country={Philippines}}
+
+\begin{abstract}
+Comparative prioritization of downstream nodes on directed acyclic graphs (DAGs) arises across infrastructure, software dependency, and reliability networks, yet exact receiving-state inference under shared-ancestry reconvergence is computationally demanding while Monte Carlo simulation scales poorly for repeated screening. We evaluate the Graph-Based Bounded Risk Propagation Model (GBBRPM) within a pre-registered, version-frozen benchmark (\texttt{v2.0.0-protocol-freeze}) comprising 4,316 primary scenarios (88.86 billion edge-trials across 560 exact matched-branch controls, 3,600 uniform and 144 heterogeneous synthetic DAGs, and 12 real-topology software runs) plus 48 independent $10^6$-trial precision audits and 115 non-pooled real-domain scenarios. Under independent Bernoulli primitives, GBBRPM's single-pass complement-product score $R_j$ sits inside the receiving-state bracket $M_j \le T_j \le \pi_j \le R_j \le H_j$ with zero bracket or certification violations across all runs. On 2,880 held-out uniform DAG scenarios (240 graph replicates), $R_j$ achieves fixed-budget ($f=0.20$) top-$k$ selection regret of $0.0074 \pm 0.0075$ (mean $0.00742$), outperforming target-specific in-arborescence lower bounds $T_j$ ($0.1483$, winning $97.5\%$ of replicates) and Abbe's DAG lower bound ($0.2968$, winning $98.3\%$) with a pooled interval-resolved reversal rate of $0.198\%$. Operationalizing the bracket into \emph{Two-Stage Deterministic Certified Top-$k$ Screening} resolves $47.5\% \to 78.9\%$ of candidates deterministically at $f=0.20$ with zero Monte Carlo trials; under the benchmark's solver-core timing convention (excluding shared graph preparation and initial candidate sorting), it delivers aggregate wall-clock speedups of $2.00\times$ vs.\ full-graph $T_j$ and $18.6\times$ vs.\ vectorized $10^5$-trial Monte Carlo (replicate medians $2.24\times$ and $56.2\times$). The compressed sparse row (CSR) engine scales near-linearly ($b=1.045$ sparse, $b=1.022$ dense; propagation kernel $\le 8.3$~KB heap), while zero-cost bracket width $W_{\max}$ flags $100\%$ of evaluated reversal-prone scenarios. Three strictly non-pooled Gate-A domain instantiations (urban drainage, npm software dependencies, radial electrical distribution) demonstrate mechanism behavior alongside explicit evidence boundaries.
+\end{abstract}
+
+\begin{keyword}
+Directed acyclic graphs \sep Risk propagation \sep Receiving-state bounds \sep Certified top-$k$ screening \sep Reconvergence dependence \sep Pre-registered benchmark
+\end{keyword}
+
+\end{frontmatter}
+
+%% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+%% ============================================================================
+
+Decision makers managing directional networks---such as gravity-fed urban drainage systems \citep{reyes2020,simone2022,dastgir2023}, acyclic software package dependency graphs, and radial electrical distribution feeders \citep{xie2025}---frequently face a fixed-budget \emph{receiving-state prioritization} problem: given bounded local disturbances and relation-specific transmission modifiers across a directed acyclic graph (DAG), which downstream nodes carry the highest accumulated exposure and should receive limited inspection or mitigation resources? Unlike influence maximization, which optimizes a small seed set to maximize expected aggregate spread \citep{kempe2003,chen2010mia}, fixed-input receiving-state prioritization holds upstream disturbances fixed and ranks all downstream candidates simultaneously.
+
+Two computational tensions govern this task. First, exact probabilistic inference of nodewise receiving probabilities $\pi_j$ under an independent-primitive live-edge cascade is intractable on large reconvergent DAGs because paths diverging from an uncertain common ancestor induce positive correlation among incoming failure events. Monte Carlo simulation estimates $\pi_j$ without topological distortion, yet resolving fine score differences at scale demands tens of thousands of trials per scenario and megabytes of state buffers. Second, fast deterministic propagators---such as single-pass complement-product updates (probabilistic-sum t-conorms, \citealt{klement2004}; Leaky Noisy-OR, \citealt{fallet2012}; Risk Impact Pathway Analysis, \citealt{faraji2026})---run in $O(|V|+|E|)$ time but ignore shared-ancestry correlations when multiple paths reconverge. Without a falsifiable uncertainty certificate, an analyst cannot tell whether a single-pass ranking is provably faithful to the underlying cascade or distorted by reconvergent overcounting.
+
+This paper addresses that gap through a pre-registered, falsifiable empirical benchmark of the Graph-Based Bounded Risk Propagation Model (GBBRPM) and its receiving-state bounding and screening architecture. We explicitly refrain from claiming newly invented t-conorm operators or correlation inequalities: the complement-product recursion is an instance of the probabilistic-sum t-conorm \citep{klement2004}, and its upper-bound relation to independent-primitive cascades specializes established Harris--FKG positive-association arguments previously applied to cascade influence bounds by \citet{abbe2017,abbe2020}. Rather, our contribution lies in assembling a rigorous DAG receiving-state bracket, operationalizing it into a zero-Monte-Carlo deterministic screening algorithm, and quantifying its accuracy--cost tradeoffs under strict pre-registered split isolation. Specifically, we make four concrete contributions:
+
+\begin{enumerate}
+\item \textbf{Receiving-state bracket and two-stage deterministic certified top-$k$ screening.} Under explicit Assumptions~A1--A5, we specialize the nodewise bracket $M_j \le T_j \le \pi_j \le R_j \le H_j$ and operationalize it into \emph{Two-Stage Deterministic Certified Top-$k$ Screening}: Stage~1 runs a single $O(|V|+|E|)$ scalar pass of $[M_j, R_j]$ followed by $O(|C|\log|C|)$ candidate sorting to certify candidates provably inside or outside every exact top-$k$ set, while Stage~2 restricts expensive $O(|V|+|E|)$-per-target in-arborescence lower bounds $T_j$ exclusively to the uncertified boundary band $U_k^{(1)}$ (costing $O(|U_k^{(1)}|(|V|+|E|) + |C|\log|C|)$). We prove deterministic soundness and monotonic refinement, and introduce the zero-cost bracket width $W_j = R_j - M_j$ as a self-diagnosing stop-or-refine indicator.
+\item \textbf{Pre-registered, bit-packed empirical benchmark protocol.} We freeze code, seeds, comparators, and metrics prior to held-out execution (\texttt{v2.0.0-protocol-freeze}), enforcing fail-closed validation and a vectorized \texttt{uint64} bit-packed compressed sparse row (CSR) Monte Carlo kernel achieving $186$--$245\times 10^6$ edge-trials/s. Across 4,316 primary scenarios (88.86 billion edge-trials) and 48 independent $10^6$-trial precision audits, we evaluate seven task-matched comparators with tie-permutation control (seed 140) and non-repaired Hoeffding intervals \citep{hoeffding1963}.
+\item \textbf{Quantitative characterization of tightness, ranking regret, screening efficiency, and unfavorable regimes.} On 2,880 held-out DAG scenarios (240 independent graph replicates), we show that $R_j$ achieves markedly lower fixed-budget regret ($0.0074$ at $f=0.20$) than $T_j$ ($0.1483$), Abbe's lower bound ($0.2968$), clipped addition $H_j$ ($0.2889$), an ancestry-overlap diagnostic ($0.5590$), and recursive maximum $M_j$ ($0.9332$), while Two-Stage Screening deterministically resolves $78.9\%$ of candidates, achieving solver-core aggregate speedups (excluding shared graph preparation and initial candidate sorting) of $2.00\times$ vs.\ full $T_j$ and $18.6\times$ vs.\ $10^5$-trial Monte Carlo. We transparently document unfavorable high-weight reconvergent regimes ($w \in \{0.50, 0.75\}$), unresolved pair fractions ($13.30\%$), and the single non-candidate empty Hoeffding intersection across all 3,012 primary held-out runs (2,880 uniform DAG, 120 heterogeneous DAG, and 12 Express~4.18.2 stochastic scenarios).
+\item \textbf{Strictly non-pooled cross-domain mechanism instantiations with explicit evidence gates.} We instantiate the identical frozen engine across three real topologies---a DPWH urban drainage DAG in Cagayan de Oro City (reconvergent), the npm \texttt{express@4.18.2} dependency graph (reconvergent), and Caltech's SoCal 28-Bus Component~2 radial feeder (tree)---enforcing separate Gate~A (structural readiness) and Gate~B (independent outcome validation) verdicts without cross-domain score pooling or unverified physical outcome claims.
+\end{enumerate}
+
+%% ============================================================================
+\section{Related Work and Positioning}
+\label{sec:related}
+%% ============================================================================
+
+Risk and failure propagation on directed networks spans epidemic and cascade physics \citep{kermack1927,pastor2001,buldyrev2010,humphries2021}, attack graphs and cyber-physical security \citep{sheyner2002,munoz2017,kavallieratos2021,zhou2023}, financial and multimodal transport contagion \citep{petrone2018,he2019}, airport movement area risk \citep{wu2026}, and water infrastructure vulnerability \citep{shuang2017,reyes2020,simone2022,simone2023,meijer2023,dastgir2023,dastgir2024,zhang2024,zhang2025}. Recent urban drainage studies also leverage vision-based blockage detection \citep{iqbal2021,patil2023,vandaele2024} and graph-theoretic pipe criticality \citep{dastgir2023,zhang2025}, underscoring the operational need for fast, bounded downstream screening when full hydrodynamic calibration is unavailable.
+
+Mathematically, four streams of prior art sit directly adjacent to GBBRPM and define our positioning:
+
+\paragraph{Bounded t-Conorm and Noisy-OR Aggregators}
+GBBRPM's receiving-state update $R_j = 1 - (1 - B_j)\prod_{i \in P(j)}(1 - Q_{ij})$ is algebraically the associative extension of the probabilistic-sum t-conorm \citep{klement2004}. Structurally identical complement-product forms appear in Leaky Noisy-OR evidential risk networks \citep{fallet2012} and in dynamic Risk Impact Pathway Analysis (RIPA) for interdependent critical infrastructures \citep{faraji2026}. Our work does not claim this operator as novel; instead, it separates the deterministic bounded index from an explicitly declared independent-primitive stochastic benchmark so that reconvergence distortion can be bounded and tested falsifiably.
+
+\paragraph{Positive-Association Cascade Bounds}
+\citet{abbe2017} introduced nonbacktracking cascade bounds using Harris--FKG correlation inequalities, and \citet{abbe2020} expanded this theory to bound nodewise activation probabilities before summing into seed-set influence. Their upper bound propagates length-indexed incoming messages via complement product, whereas their lower bound (Section~4.1, Eq.~22 of \citealt{abbe2020}) processes a minimum-distance directed acyclic subnetwork in $O(|V|+|E|)$ topological order. Because independent local activations $B_j$ can be encoded via a single always-active auxiliary source connected to each node $j$ by an edge of weight $B_j$, \citet{abbe2020}'s DAG lower recursion maps directly onto our receiving-state task and is retained as a primary matched comparator.
+
+\paragraph{Restricted Tree and Local-DAG Approximations}
+\citet{chen2010mia} proposed Maximum Influence Arborescences (MIA), which retain consistent maximum-probability paths into each target above an influence threshold and apply exact complement-product recursion on the resulting tree to eliminate shared-origin dependence. Our comparator $T_j$ adapts MIA's in-arborescence restriction to fixed receiving queries without path-weight thresholding, ensuring $M_j \le T_j \le \pi_j$ rigorously. By contrast, \citet{chen2010ldag}'s LDAG targets the additive Linear Threshold model rather than Independent Cascade live-edge transmission \citep{kempe2003} and is therefore structurally distinct.
+
+\paragraph{Where This Study Extends Prior Art}
+Whereas \citet{abbe2020} and \citet{chen2010mia} target aggregate seed-spread estimation or seed selection, we operationalize nodewise receiving-state brackets $[M_j, R_j]$ and $[T_j, R_j]$ for fixed-input top-$k$ prioritization via Two-Stage Deterministic Certified Top-$k$ Screening and zero-cost $W_j = R_j - M_j$ reliability diagnosis, validated under a strictly isolated pre-registered protocol.
+
+%% ============================================================================
+\section{Formulation, Receiving-State Bracket, and Certified Screening}
+\label{sec:formulation}
+%% ============================================================================
+
+\subsection{Core GBBRPM Equations and Input Contract}
+
+Let $G=(V,E)$ be a finite directed acyclic graph with predecessor set $P(j)=\{i \in V : (i,j)\in E\}$. Each node $i\in V$ receives a supplied bounded local disturbance $B_i \in [0,1]$, and each directed edge $(i,j)\in E$ carries a relation-specific susceptibility $S_{ij}\in[0,1]$ (supplied directly or adapter-derived via $S_{ij}=\min(1, L_{ij}/C_{ij})$ for compatible loading $L_{ij}\ge 0$ and positive capacity $C_{ij}>0$) and a transmission modifier $\tau_{ij}\in[0,1]$ (neutral baseline $\tau_{ij}=1$), yielding effective edge weight $w_{ij}=S_{ij}\tau_{ij}\in[0,1]$.
+
+GBBRPM defines edge contribution $Q_{ij}$ and receiving state $R_j$ recursively in topological order:
+\begin{align}
+Q_{ij} &= S_{ij}\tau_{ij}R_i = w_{ij}R_i, \label{eq:qij}\\
+R_j &= 1 - (1 - B_j)\prod_{i\in P(j)}(1 - Q_{ij}), \label{eq:rj}
+\end{align}
+with the empty product equal to $1$, so predecessor-free nodes satisfy $R_j = B_j$. By induction, $R_j \in [0,1]$ for all $j\in V$, and $R_j$ is globally nondecreasing in every input $(B_i, S_{uv}, \tau_{uv})$. Transmission in Eq.~\eqref{eq:qij} is intentionally \emph{non-conservative}: branching from $i$ scales $R_i$ independently across outgoing edges rather than partitioning a conserved flow budget. Crucially, the update in Eq.~\eqref{eq:rj} uses only immediate predecessor scalars $R_i$ without path history, achieving $O(|V|+|E|)$ time and space complexity while defining the exact local-state boundary where reconvergent paths sharing an uncertain ancestor cannot be disentangled by a scalar pass alone.
+
+Because $w_{ij}=S_{ij}\tau_{ij}$, distinct $(S_{ij},\tau_{ij})$ factorizations sharing the same product yield identical $R_j$; separating the two factors requires independent domain construction. Moreover, $R_j$ is defined as a dimensionless comparative index rather than a calibrated physical probability, and scores across distinct domains are never pooled onto a common severity scale.
+
+\subsection{Stochastic Reference and Assumptions A1--A5}
+
+To evaluate receiving-state accuracy and ranking fidelity falsifiably, we pair GBBRPM with an independent-primitive live-edge stochastic benchmark adopting the conditional transmission mechanism of \citet{kempe2003} with independently sampled local activations:
+\begin{equation}
+\begin{aligned}
+Z_j \sim \mathrm{Bernoulli}(B_j),\qquad E_{ij} &\sim \mathrm{Bernoulli}(w_{ij}),\\
+X_j &= Z_j \lor \bigvee_{i\in P(j)} (X_i \land E_{ij}).
+\end{aligned}
+\label{eq:stoch-ref}
+\end{equation}
+All primitive $Z_j$ and $E_{ij}$ variables are mutually independent, while derived node activations $X_j$ may be positively correlated through shared upstream ancestors. The reference target is the nodewise activation marginal $\pi_j = \Pr(X_j = 1)$. Table~\ref{tab:assumptions} formalizes the five assumptions (A1--A5) required by the analytical bracket below and their fail-closed software contracts.
+
+\begin{table}[t!]
+\centering
+\caption{Formal assumptions (A1--A5) underlying the receiving-state bracket and fail-closed software enforcement.}
+\label{tab:assumptions}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{1.9cm}X@{}}
+\toprule
+ID & Assumption & Formal requirement and fail-closed contract \\
+\midrule
+A1 & Finite DAG & $G=(V,E)$ is finite and acyclic; cycles, self-loops, and duplicate edges trigger \texttt{ValueError} rejection without silent modification. \\
+A2 & Finite bounded inputs & All $B_j, S_{ij}, \tau_{ij} \in [0,1]$ (and optional $L_{ij}\ge 0, C_{ij}>0$, mutually exclusive with direct $S_{ij}$) are strictly finite; \texttt{NaN} and $\pm\infty$ fail closed. \\
+A3 & Independent primitives & In Eq.~\eqref{eq:stoch-ref}, all $Z_j\sim\mathrm{Bernoulli}(B_j)$ and $E_{ij}\sim\mathrm{Bernoulli}(w_{ij})$ are mutually independent. \\
+A4 & Monotone Boolean recursion & Each $X_j$ is an increasing Boolean function of primitives, yielding positive association of incoming failure events via Harris--FKG. \\
+A5 & Unthresholded in-arborescence & For each target $j$, $T_j$ retains a consistent maximum-weight path from every positive-path ancestor without path-weight pruning. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Receiving-State Bracket Proposition}
+
+On the same DAG and inputs, define the recursive-maximum lower bound $M_j$ and clipped-additive outer upper bound $H_j$ in topological order by
+\begin{equation}
+\begin{aligned}
+M_j &= \max\!\left(B_j, \max_{i\in P(j)} w_{ij}M_i\right),\\
+H_j &= \min\!\left(1, B_j + \sum_{i\in P(j)} w_{ij}H_i\right),
+\end{aligned}
+\label{eq:mj-hj}
+\end{equation}
+with an empty maximum equal to $0$. For any target $j\in V$, let $T_j$ denote the exact activation probability on a target-specific maximum-weight in-arborescence constructed by reverse topological dynamic programming: every ancestor $a$ with a positive weighted path to $j$ retains a single next edge on a maximizing path (breaking exact ties deterministically by node identifier), preserving all local $B$ inputs and retained weights without thresholding. Because ancestor subtrees on an in-arborescence have disjoint primitives, complement-product recursion on the restricted tree evaluates $T_j$ exactly in $O(|V|+|E|)$ time per target.
+
+\begin{proposition}[Receiving-state bracket]
+\label{prop:bracket}
+Under Assumptions~A1--A5, for every node $j\in V$,
+\begin{equation}
+M_j \le T_j \le \pi_j \le R_j \le H_j.
+\label{eq:bracket}
+\end{equation}
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+By acyclicity (A1) and primitive independence (A3), $M_j$ admits the path representation $M_j = \max_{a,\,\gamma:a\to j} B_a \prod_{e\in\gamma} w_e$ (including the zero-length path at $j$). Under A5, the restricted in-arborescence retains a maximizing path $\gamma^*$ from every positive-path ancestor $a$ to $j$; activation of $a$ via $Z_a$ followed by edge survival along $\gamma^*$ is sufficient to activate $j$ in the tree and has probability $B_a\prod_{e\in\gamma^*} w_e$, giving $M_j \le T_j$. Coupling the restricted tree and full DAG on identical primitive draws shows that edge deletion cannot create an activation, hence $T_j \le \pi_j$. For the upper bound, let $F_{ij} = \neg(X_i \land E_{ij})$ be incoming transmission failure along $(i,j)$. Under A4, every $X_i$ is an increasing Boolean function of primitives, so every $F_{ij}$ is decreasing; Harris--FKG positive association under the product Bernoulli measure gives $\Pr(\bigcap_{i\in P(j)} F_{ij}) \ge \prod_{i\in P(j)} \Pr(F_{ij}) = \prod_{i\in P(j)} (1 - w_{ij}\pi_i)$ (cf.\ \citealt{abbe2017,abbe2020}). Independence of $Z_j$ yields
+\begin{equation}
+\pi_j = 1 - (1 - B_j)\Pr\!\left(\bigcap_{i\in P(j)} F_{ij}\right) \le 1 - (1 - B_j)\prod_{i\in P(j)}(1 - w_{ij}\pi_i).
+\label{eq:fkg-step}
+\end{equation}
+Starting from $\pi_j = R_j = B_j$ at sources, monotonicity of complement product and topological induction establish $\pi_j \le R_j$. Finally, $1 - \prod_k(1 - x_k) \le \min(1, \sum_k x_k)$ for $x_k\in[0,1]$ and topological induction yield $R_j \le H_j$.
+\end{proof}
+
+Proposition~\ref{prop:bracket} certifies that GBBRPM's discrepancy relative to the independent-primitive cascade is strictly one-sided ($R_j - \pi_j \ge 0$), bounded at zero extra asymptotic cost by the scalar bracket width
+\begin{equation}
+W_j = R_j - M_j \ge R_j - T_j \ge R_j - \pi_j \ge 0.
+\label{eq:wj}
+\end{equation}
+On any graph whose incoming activation events have disjoint primitive ancestry (in particular, any radial arborescence), induction gives exact equality $T_j = \pi_j = R_j$.
+
+\subsection{Two-Stage Deterministic Certified Top-\texorpdfstring{$k$}{k} Screening}
+\label{sec:screening}
+
+To avoid trivial domination by supplied local disturbances, receiving-state prioritization operates over the zero-local-input candidate set $C = \{j\in V : B_j = 0\}$ at fixed budget $k = \max(1, \lceil f|C|\rceil)$ with $1 \le k < |C|$. Let $R_{(1)} \ge \dots \ge R_{(|C|)}$ and $M_{(1)} \ge \dots \ge M_{(|C|)}$ denote the descending order statistics of $R_j$ and $M_j$ over $C$, and let $\epsilon = 10^{-12}$ be the floating-point safety tolerance.
+
+\paragraph{Stage 1 ($O(|V|+|E|)$ scalar pass plus $O(|C|\log|C|)$ sorting)}
+Evaluating $M_j$ and $R_j$ in a single $O(|V|+|E|)$ topological pass and sorting candidate bounds in $O(|C|\log|C|)$ time yields nodewise brackets $[M_j, R_j]$ over $C$ and partitions $C$ into certified-IN, certified-OUT, and uncertified boundary-band sets:
+\begin{align}
+I_k^{(1)} &= \{a\in C : M_a > R_{(k+1)} + \epsilon\}, \nonumber\\
+O_k^{(1)} &= \{b\in C : R_b < M_{(k)} - \epsilon\}, \label{eq:stage1}\\
+U_k^{(1)} &= C \setminus \bigl(I_k^{(1)} \cup O_k^{(1)}\bigr). \nonumber
+\end{align}
+
+\paragraph{Stage 2 (targeted $T_j$ refinement on $U_k^{(1)}$ only)}
+If $U_k^{(1)} \ne \emptyset$, the algorithm constructs target-specific in-arborescences $T_j$ strictly for $j\in U_k^{(1)}$, reducing tree work from $O(|V|(|V|+|E|))$ to $O(|U_k^{(1)}|(|V|+|E|))$ plus $O(|C|\log|C|)$ threshold sorting. Setting $\ell_j^{(2)} = T_j$ for $j\in U_k^{(1)}$ and $\ell_j^{(2)} = M_j$ otherwise, with $k$-th largest value $\ell_{(k)}^{(2)}$ over $C$, Stage~2 forms
+\begin{align}
+I_k^{(2)} &= \{a\in C : \ell_a^{(2)} > R_{(k+1)} + \epsilon\}, \nonumber\\
+O_k^{(2)} &= \{b\in C : R_b < \ell_{(k)}^{(2)} - \epsilon\}, \label{eq:stage2}\\
+U_k^{(2)} &= C \setminus \bigl(I_k^{(2)} \cup O_k^{(2)}\bigr). \nonumber
+\end{align}
+Monte Carlo simulation is invoked only if $U_k^{(2)} \ne \emptyset$, and strictly to allocate the residual $k - |I_k^{(2)}|$ slots within $U_k^{(2)}$. Algorithm~\ref{alg:screening} summarizes the complete procedure.
+
+\begin{algorithm}[t!]
+\caption{Two-Stage Deterministic Certified Top-$k$ Screening}
+\label{alg:screening}
+\footnotesize
+\begin{algorithmic}[1]
+\REQUIRE Validated DAG $G=(V,E)$ in CSR order, $B_j, w_{ij}\in[0,1]$, budget $1\le k < |C|$ on $C=\{j\in V : B_j=0\}$, tolerance $\epsilon=10^{-12}$.
+\ENSURE Certified sets $I_k^{(2)}, O_k^{(2)}$, residual band $U_k^{(2)}$, and scalar widths $W_j$.
+\STATE \textbf{Stage 1:} Single topological pass computing $R_j$ (Eq.~\ref{eq:rj}), $M_j$ (Eq.~\ref{eq:mj-hj}), and $W_j \gets R_j - M_j$ for all $j\in V$.
+\STATE Sort $\{R_j\}_{j\in C}$ and $\{M_j\}_{j\in C}$ descending to obtain $R_{(k+1)}$ and $M_{(k)}$.
+\STATE $I_k^{(1)} \gets \{a\in C : M_a > R_{(k+1)} + \epsilon\}$;\quad $O_k^{(1)} \gets \{b\in C : R_b < M_{(k)} - \epsilon\}$.
+\STATE $U_k^{(1)} \gets C \setminus (I_k^{(1)} \cup O_k^{(1)})$.
+\IF{$U_k^{(1)} = \emptyset$}
+  \RETURN $(I_k^{(1)}, O_k^{(1)}, \emptyset, \{W_j\})$ \COMMENT{Full Stage~1 certification}
+\ENDIF
+\STATE \textbf{Stage 2:} Initialize $\ell_j^{(2)} \gets M_j$ for all $j\in C$.
+\FORALL{$j \in U_k^{(1)}$}
+  \STATE Compute unthresholded max-weight in-arborescence lower bound $T_j$ via reverse topological DP; set $\ell_j^{(2)} \gets T_j$.
+\ENDFOR
+\STATE Obtain $k$-th largest value $\ell_{(k)}^{(2)}$ over $C$.
+\STATE $I_k^{(2)} \gets \{a\in C : \ell_a^{(2)} > R_{(k+1)} + \epsilon\}$;\quad $O_k^{(2)} \gets \{b\in C : R_b < \ell_{(k)}^{(2)} - \epsilon\}$.
+\STATE $U_k^{(2)} \gets C \setminus (I_k^{(2)} \cup O_k^{(2)})$.
+\RETURN $(I_k^{(2)}, O_k^{(2)}, U_k^{(2)}, \{W_j\})$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{proposition}[Certification soundness and monotonic refinement]
+\label{prop:screening}
+Under Assumptions~A1--A5 and exact arithmetic ($\epsilon\ge 0$), for $s\in\{1,2\}$: (i) every $a\in I_k^{(s)}$ belongs to every exact top-$k$ set $\mathcal{T}_k^*$ of $\pi$ over $C$ regardless of tie-breaking; (ii) every $b\in O_k^{(s)}$ is excluded from every $\mathcal{T}_k^*$; (iii) $I_k^{(s)}\cap O_k^{(s)}=\emptyset$; and (iv) $I_k^{(1)}\subseteq I_k^{(2)}$, $O_k^{(1)}\subseteq O_k^{(2)}$, and $U_k^{(2)}\subseteq U_k^{(1)}$.
+\end{proposition}
+
+\begin{proof}
+Write $\ell_j^{(1)} = M_j$. By Proposition~\ref{prop:bracket}, $M_j \le \ell_j^{(2)} \le \pi_j \le R_j$ holds for all $j\in C$. If $a\in I_k^{(s)}$, then $R_a \ge \ell_a^{(s)} > R_{(k+1)}$, so all $|C|-k$ (or more) candidates $b\in C$ satisfying $R_b \le R_{(k+1)}$ are distinct from $a$ and obey $\pi_b \le R_b \le R_{(k+1)} < \ell_a^{(s)} \le \pi_a$. Hence at most $k-1$ candidates can match or exceed $\pi_a$, forcing $a\in\mathcal{T}_k^*$. Dually, if $b\in O_k^{(s)}$, then $\ell_b^{(s)} \le R_b < \ell_{(k)}^{(s)}$, so at least $k$ candidates $a\in C$ with $\ell_a^{(s)} \ge \ell_{(k)}^{(s)}$ are distinct from $b$ and satisfy $\pi_a \ge \ell_a^{(s)} \ge \ell_{(k)}^{(s)} > R_b \ge \pi_b$, excluding $b$ from every $\mathcal{T}_k^*$. Disjointness follows immediately because $\mathcal{T}_k^*$ cannot both contain and exclude a node. Finally, $\ell_j^{(2)} \ge M_j$ pointwise implies $\ell_{(k)}^{(2)} \ge M_{(k)}$, yielding monotonic refinement across stages.
+\end{proof}
+
+%% ============================================================================
+\section{Pre-Registered Benchmark Protocol and Implementation}
+\label{sec:protocol}
+%% ============================================================================
+
+\subsection{Protocol Freeze and Split Isolation}
+
+To prevent post-hoc tuning of generators, metrics, or screening rules on test outcomes, the entire benchmark codebase, test suite, seed manifest, and domain input hashes were frozen at Git tag \texttt{v2.0.0-protocol-freeze} (commit \texttt{0b986e4}, November 27, 2026) prior to inspecting any held-out evaluation seed. Development verification used seeds 41--45 alongside the 560 exact matched-branch controls (1,304 development scenarios total) and a 54-configuration compute pilot establishing full-inventory feasibility without scenario reduction (extrapolated 4.38~min on 8 workers; actual held-out execution took 2.93~min / 175.6~s on a 12-logical-CPU Windows~11 AMD64 workstation running Python~3.13.14, NumPy~2.2.0, SciPy~1.15.2, and NetworkX~3.4.2). Table~\ref{tab:v2-inventory-assertions} summarizes the frozen experimental inventory and hard assertions.
+
+\input{tables/table_v2_inventory_and_assertions.tex}
+
+\subsection{Scenario Suites and Graph Families}
+
+\paragraph{Suite 0: Matched Shared- vs.\ Independent-Origin Branch Controls ($n=560$)}
+A root $a$ connects with weight $1$ to $m\in\{1,2,4,8\}$ branch-start nodes $s_1,\dots,s_m$, each linked to a common receiver $d$ via an edge-disjoint path of length $\ell\in\{2,4\}$ with uniform edge weight $p\in\{0.05,0.10,0.20,0.25,0.50,0.75,1.0\}$. Under the \emph{shared-origin} condition, $B_a=b\in\{0.10,0.25,0.50,0.75,1.0\}$ and $B_{s_r}=0$; under the \emph{independent-origin} condition, $B_a=0$ and $B_{s_r}=b$. Both conditions share identical topology, edge weights, and branch-start activation marginals, with exact closed-form receiver marginals for $u=p^\ell$:
+\begin{equation}
+\pi_d^{\mathrm{shared}} = b\bigl\{1 - (1 - u)^m\bigr\},\qquad
+\pi_d^{\mathrm{independent}} = 1 - (1 - bu)^m,
+\label{eq:branch-closed}
+\end{equation}
+while GBBRPM produces $R_d = 1 - (1 - bu)^m$ in both conditions. All 404 fixtures with $\le 16$ non-degenerate primitives were additionally cross-checked against exact binary configuration enumeration to absolute error $<10^{-12}$ with exact probability mass $1.0$.
+
+\paragraph{Suite 1: Uniform Synthetic DAGs ($n=720$ dev; $n=2{,}880$ held-out)}
+Three DAG families with $|V|\in\{20,50,100,250\}$ and exactly $|E|=2|V|$ unique directed edges were constructed across 5 development seeds (41--45) and 20 held-out evaluation seeds (1001--1020), yielding 240 independent held-out graph topologies: (i) \emph{Forward-edge} DAGs sampling edges uniformly among ordered pairs; (ii) \emph{Layered} DAGs partitioning nodes evenly across $\lceil\sqrt{|V|}\rceil$ ordered layers with uniform adjacent-layer edges (verified feasible across all four sizes: $64\ge 40$, $271\ge 100$, $900\ge 200$, and $3{,}669\ge 500$ available pairs); and (iii) \emph{Preferential-attachment} DAGs initialized with the 10-edge complete DAG on 5 nodes, where each subsequent node connects from 2 distinct earlier predecessors sampled without replacement proportional to current total degree plus one. Each topology was evaluated under six uniform weights $w\in\{0.05,0.10,0.20,0.25,0.50,0.75\}$ and two initial-activation settings assigning $B\in\{0.5, 1.0\}$ to the first $\lceil 0.10|V|\rceil$ topological nodes ($0$ elsewhere). Crucially, each graph topology serves as the statistical replication unit: metrics are averaged across the 12 $(w,B)$ conditions per topology before computing replicate means, standard deviations, medians, and IQRs across the 240 held-out replicates.
+
+\paragraph{Suite 2: Paired Heterogeneous-Weight DAGs ($n=24$ dev; $n=120$ held-out)}
+Across all three families and four sizes (dev seed 41; eval seeds 1001--1005; both $B\in\{0.5,1.0\}$), edges are ordered deterministically by the SHA-256 digest of \texttt{family|size|seed|source|destination|hetero-v1} and assigned $w=0.10$ (bottom quarter), $0.20$ (middle half), and $0.30$ (top quarter), fixing the exact mean weight at $0.20$ for paired comparison against uniform $w=0.20$ on identical topologies.
+
+\paragraph{Suites 3--4: Express 4.18.2 Stochastic ($n=12$) and $10^6$-Trial Precision Audits ($n=48$)}
+Twelve controlled stochastic scenarios apply $w\in\{0.05,\dots,0.75\}$ and $B\in\{0.5,1.0\}$ on the 7 verified OSV advisory roots of the 71-node, 128-edge \texttt{express@4.18.2} dependency DAG. Separately, 48 preselected low-weight precision audits (eval seed 1001, all families and sizes, $w\in\{0.05,0.10\}$, $B\in\{0.5,1.0\}$) receive an independent $N=10^6$-trial reference to audit $10^5$-trial Monte Carlo resolution in rare-event tails.
+
+\subsection{Vectorized Bit-Packed CSR Kernel and Statistical Controls}
+
+Evaluating 4,316 primary scenarios plus 48 million-trial audits entails $88.86\times 10^9$ edge-trial checks. To execute this exactly without approximation, we implemented a vectorized \texttt{uint64} bit-packed CSR Monte Carlo kernel (\texttt{numpy\_uint64\_bitpacked}) advancing 64 independent i.i.d.\ Bernoulli trajectories per bitwise register operation in memory-bounded batches of $10{,}000$ trials under SHA-256-derived per-scenario seeds. Parity against scalar trial-by-trial propagation on shared draws was verified to $<10^{-12}$.
+
+For each $N$-trial Monte Carlo run, simultaneous nodewise Hoeffding intervals \citep{hoeffding1963} $[\widehat{\pi}_j - h, \widehat{\pi}_j + h] \cap [0,1]$ use half-width
+\begin{equation}
+h = \sqrt{\frac{\log(2|V|/\alpha)}{2N}},\qquad \alpha = 0.05,
+\label{eq:hoeffding}
+\end{equation}
+yielding $h\approx 0.0058$--$0.0068$ at $N=10^5$ and $0.0018$--$0.0021$ at $N=10^6$. Intersecting the empirical interval with the analytic bracket $[T_j, R_j]$ gives $[L'_j, U'_j]$. By frozen policy, any empty intersection is \emph{recorded without silent repair}.
+
+\subsection{Task-Matched Comparators and Evaluation Metrics}
+
+Every deterministic method receives identical $(G, B, w)$ inputs: (1) GBBRPM $R_j$; (2) unthresholded MIA-style in-arborescence lower bound $T_j$ \citep{chen2010mia}; (3) \citet[Section~4.1, Eq.~22]{abbe2020}'s DAG lower bound via the auxiliary certain-seed transform; (4) clipped additive sum $H_j$; (5) recursive maximum $M_j$; (6) a one-hop recursion ablation $R_j^{\mathrm{local\text{-}upstream}} = 1 - (1-B_j)\prod_{i\in P(j)}(1 - w_{ij}B_i)$; and (7) an overlap-grouped ancestry-aware diagnostic retaining one maximum per connected component of overlapping positive-contribution ($Q_{ij}>0$) origin-label sets.
+
+On candidate set $C=\{j\in V : B_j=0\}$ at budgets $k=\max(1,\lceil f|C|\rceil)$ for $f\in\{0.10,0.20,0.30\}$, boundary score ties within $\epsilon=10^{-12}$ are resolved by averaging over 100 shared seeded node-order permutations (seed 140). Primary selection outcomes are captured activation mass and selection regret:
+\begin{equation}
+\mathrm{Capture}(\mathcal{T}_k) = \frac{\sum_{j\in\mathcal{T}_k}\pi_j}{\sum_{j\in C}\pi_j},\qquad
+\mathrm{Regret}_k = \sum_{j\in\mathcal{T}_k^*}\pi_j - \sum_{j\in\mathcal{T}_k}\pi_j.
+\label{eq:regret}
+\end{equation}
+We also count interval-resolved pairwise reversals ($R_a > R_b + \epsilon$ while $U'_a < L'_b - \epsilon$), keeping unresolved pairs strictly separate from resolved concordant or reversed pairs. For Two-Stage Certified Screening, we measure Stage~1 and Stage~2 deterministic resolution $\mathrm{Res}_k^{(s)} = (|I_k^{(s)}|+|O_k^{(s)}|)/|C|$, boundary-band reduction $\Delta_{\mathrm{band}} = \mathrm{Res}_k^{(2)} - \mathrm{Res}_k^{(1)}$, full-certification rate ($|U_k^{(s)}|=0$), and paired wall-clock speedups over full-graph $T_j$ and $10^5$-trial Monte Carlo.
+
+%% ============================================================================
+\section{Empirical Results}
+\label{sec:results}
+%% ============================================================================
+
+Across all 4,316 primary scenarios, 48 precision audits, and 115 real-domain runs, automated hard assertions recorded \textbf{0 bracket violations}, \textbf{0 Abbe lower-bound violations}, and \textbf{0 false certifications} against both analytic $[T_j, R_j]$ and intersected Hoeffding intervals (Table~\ref{tab:v2-inventory-assertions}). Only two empty Hoeffding intersections occurred across all Monte Carlo runs---one non-candidate source node in development controls and one non-candidate source node in held-out evaluation (\texttt{layered}, $|V|=250$, seed 1003, $w=0.25$, $B=0.5$; $0$ candidate nodes)---consistent with the nominal per-scenario $\alpha=0.05$ union-bound tail across 3,756 stochastic runs and logged transparently without repair.
+
+\subsection{Matched Shared- vs.\ Independent-Origin Controls (\texorpdfstring{$n=560$}{n=560})}
+
+Figure~\ref{fig:matched-branch} summarizes the 560 exact branch controls. Under independent origins (280 scenarios), GBBRPM matches the exact closed form Eq.~\eqref{eq:branch-closed} to machine precision ($\max|R_d - \pi_d| = 1.11\times 10^{-16}$, mean $R_d - T_d = 0.0$, zero reversals), while Abbe's lower bound exhibits mean lower slack $\pi_d - \mathrm{Abbe}_d = 0.0792$. Under shared origins (280 scenarios), positive correlation induces one-sided inflation averaging $R_d - \pi_d = 0.0447$ (peaking at $0.6499$ when $m=8$, $p=1$, and $b$ is interior), whereas $b=1$ eliminates correlation entirely ($R_d = \pi_d$ for all $m,\ell,p$). Shared-origin lower slacks average $\pi_d - T_d = 0.0500$ and $\pi_d - \mathrm{Abbe}_d = 0.0345$. Across shared controls, 23 of 280 scenarios exhibit strict reversals (mean $R_j$ regret $0.00157$ at $f=0.20$), and nodewise bracket width $W_j$ correlates perfectly with actual upper slack (mean Spearman $\rho = 1.0$).
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_v2_matched_branch_controls.pdf}
+\caption{Exact matched shared- vs.\ independent-origin branch controls ($n=560$; Eq.~\ref{eq:branch-closed}). Under independent origins, $R_d=\pi_d=T_d$ to machine precision; under shared origins, one-sided inflation peaks at interior source uncertainty $b\in(0,1)$ and high branch multiplicity $m$, vanishing at $b=1$.}
+\label{fig:matched-branch}
+\end{figure}
+
+\subsection{Held-Out Receiving-State Bracket Tightness (\texorpdfstring{$n=2{,}880$}{n=2,880})}
+
+Table~\ref{tab:v2-bracket-tightness} and Figure~\ref{fig:bracket-tightness} report bracket widths and slacks across the 240 held-out graph replicates. Overall scalar bracket width averages $W_j = 0.1125 \pm 0.0445$ (median $0.1374$, IQR $0.0868$), shrinking by $60.0\%$ to $R_j - T_j = 0.0450 \pm 0.0310$ under target-specific in-arborescence refinement. Crucially, the decomposition of $R_j - T_j$ is strongly asymmetric: actual GBBRPM upper slack averages only $R_j - \pi_j = 0.0060 \pm 0.0052$, whereas tree lower slack averages $\pi_j - T_j = 0.0390 \pm 0.0278$ ($86.7\%$ of the refined bracket width), Abbe lower slack averages $0.0464 \pm 0.0258$, and scalar lower slack $\pi_j - M_j$ averages $0.1065 \pm 0.0431$.
+
+\input{tables/table_v2_bracket_tightness.tex}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_v2_bracket_tightness.pdf}
+\caption{Held-out receiving-state bracket tightness across 2,880 uniform DAG scenarios (240 independent graph replicates). Scalar width $W_j$, tree-refined width $R_j-T_j$, and actual upper slack $R_j-\pi_j$ remain tight for $w\le 0.25$ and expand sharply under high-weight reconvergence ($w\in\{0.50,0.75\}$), with lower-bound slack dominating overall bracket width.}
+\label{fig:bracket-tightness}
+\end{figure*}
+
+Stratification by edge weight and source setting isolates the exact regimes governing tightness. For low-to-moderate weights $w\in\{0.05,0.10,0.20,0.25\}$, mean upper slack $R_j-\pi_j$ stays below $0.001$ ($<10^{-4}$ at $w\le 0.10$, $0.0004$ at $w=0.20$, and $0.0009$ at $w=0.25$), and $R_j - T_j$ remains $\le 0.0197$. Conversely, at $w=0.50$ and $w=0.75$, shared-ancestry amplification expands $W_j$ to $0.2201$ and $0.3297$ and raises upper slack to $0.0124$ and $0.0222$. Comparing source uncertainty, $B=0.5$ produces nine times greater mean upper slack ($0.0108$) than deterministic sources $B=1.0$ ($0.0012$), directly confirming the matched-branch mechanism in general DAGs. Across families, Forward DAGs exhibit the tightest brackets ($W_j\in[0.0509,0.0572]$; $R_j-\pi_j$ dropping from $0.0084$ at $|V|=20$ to $0.0006$ at $|V|=250$), while denser multi-path convergence in Layered ($W_j\in[0.1092,0.1532]$) and Preferential Attachment ($W_j\in[0.1425,0.1491]$) DAGs sustains wider brackets. In the Layered family, logging structural coverage explicitly confirms the expected size-dependent source-layer shift: activating $\lceil 0.10|V|\rceil$ nodes covers $50.0\%$ of Layer~1 at $|V|=20$, $71.4\%$ at $|V|=50$, $100\%$ at $|V|=100$, and $100\%$ of Layer~1 plus $56.3\%$ of Layer~2 at $|V|=250$ (reachable candidate fraction $84.2\%$--$88.8\%$).
+
+\subsection{Fixed-Budget Prioritization, Regret, and Pairwise Reversals}
+
+Table~\ref{tab:v2-comparator-ranking} and Figure~\ref{fig:fixed-budget-ranking} compare all seven deterministic methods on fixed-budget prioritization over $C=\{j\in V : B_j=0\}$. GBBRPM ($R_j$) dominates every comparator across all three budget fractions. At $f=0.20$, $R_j$ achieves mean regret $0.0074 \pm 0.0075$ ($0.00742$ exact replicate mean), captured activation mass $50.59\%$, and tie-aware Spearman $\rho = 0.9833 \pm 0.0143$. This represents a $20\times$ regret reduction relative to the much costlier per-target in-arborescence lower bound $T_j$ ($0.1483 \pm 0.2402$; $R_j$ strictly beats $T_j$ on $97.5\%$ of replicates) and a $40\times$ reduction relative to Abbe's DAG lower bound ($0.2968 \pm 0.3719$; $R_j$ wins $98.3\%$).
+
+\input{tables/table_v2_comparator_ranking.tex}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_v2_fixed_budget_ranking.pdf}
+\caption{Fixed-budget top-$k$ selection regret ($f\in\{0.10,0.20,0.30\}$) and tie-aware Spearman rank correlation across the 2,880 held-out uniform DAG scenarios (240 replicates). Single-pass GBBRPM ($R_j$) consistently achieves the lowest regret and highest rank correlation across families and budgets.}
+\label{fig:fixed-budget-ranking}
+\end{figure*}
+
+Notably, clipped addition $H_j$ suffers $39\times$ higher regret ($0.2889 \pm 0.2729$; $R_j$ wins $100.0\%$ of replicates) largely because $H_j$ saturates numerically at $1.0$ on $15.84\%$ of candidates (vs.\ $0.0\%$ for both $R_j$ and $\pi_j$), collapsing high-risk distinctions into boundary ties. The overlap-grouped ancestry diagnostic degrades ranking substantially (regret $0.5590$, $\rho=0.8586$; $R_j$ wins $99.6\%$) because discarding secondary paths within overlapping ancestor components under-counts genuine multi-path survival. The one-hop local-upstream ablation ($0.9185$, $\rho=0.6810$) and recursive maximum $M_j$ ($0.9332$, $\rho=0.8198$) perform worst, verifying that both multihop recursion and multi-predecessor accumulation are essential for accurate receiving-state ranking.
+
+Pairwise reversal audits confirm that unequal upper slack rarely inverts $R_j$'s ordering, yet reversals do occur in unfavorable regimes. Across all 2,880 held-out scenarios ($21{,}850{,}560$ valid candidate pairs), $18{,}943{,}293$ of $20{,}532{,}628$ strict-$R$ pairs ($92.26\%$) are resolved by intersected $10^5$-trial Hoeffding intervals, yielding $37{,}489$ interval-resolved reversals---a pooled rate of $0.198\%$ occurring in $696/2{,}880$ scenarios ($24.17\%$). Critically, $99.7\%$ of reversal scenarios ($694/696$) occur at high weights $w\in\{0.50,0.75\}$ ($359/480$ at $w=0.50$, rate $0.562\%$; $335/480$ at $w=0.75$, rate $0.605\%$), compared to $0/480$ at $w\in\{0.05,0.10,0.20\}$ and $2/480$ at $w=0.25$. By source setting across all $2{,}880$ scenarios ($1{,}440$ per setting), reversal-bearing scenarios occur in $466/1{,}440$ ($32.4\%$, or $67.0\%$ of the $696$ reversal scenarios; pooled pair rate $0.313\%$) under uncertain sources $B=0.5$ versus $230/1{,}440$ ($16.0\%$; pooled pair rate $0.082\%$) under deterministic sources $B=1.0$. Meanwhile, $13.30\%$ of all valid pairs ($2{,}906{,}873$ pairs; $7.74\%$ of strict-$R$ pairs) remain unresolved at $N=10^5$ and are reported transparently rather than coerced.
+
+\subsection{Two-Stage Deterministic Certified Top-\texorpdfstring{$k$}{k} Screening}
+
+Table~\ref{tab:v2-certified-screening} and Figure~\ref{fig:certified-screening} demonstrate the practical leverage of Two-Stage Certified Top-$k$ Screening (Algorithm~\ref{alg:screening}). At $f=0.20$, the zero-tree Stage~1 pass ($O(|V|+|E|)$ propagation plus $O(|C|\log|C|)$ sorting) deterministically resolves $47.5\% \pm 17.7\%$ of candidates ($59.9\%$ Forward, $58.2\%$ Layered, $24.3\%$ Preferential Attachment). Restricting $T_j$ computations solely to the uncertified band $U_k^{(1)}$ in Stage~2 lifts deterministic resolution by $+31.5$ percentage points to $78.9\% \pm 11.4\%$ ($87.2\%$ Forward, $76.9\%$ Layered, $72.7\%$ Preferential Attachment), achieving complete deterministic top-$k$ certification ($|U_k^{(2)}|=0$) on $16.2\%$ of scenarios without a single Monte Carlo trial. Stage~2 gains are largest on Preferential Attachment ($+48.4$ pp at $f=0.20$), where hub convergence widens scalar $M_j$ gaps that target-specific in-arborescences tightly recover. Across budgets, Stage~2 resolution decreases from $82.1\%$ ($f=0.10$) to $78.9\%$ ($f=0.20$) and $72.0\%$ ($f=0.30$).
+
+\input{tables/table_v2_certified_screening.tex}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_v2_certified_screening.pdf}
+\caption{Two-Stage Deterministic Certified Top-$k$ Screening across 2,880 held-out scenarios. Stage~1 ($O(|V|+|E|+|C|\log|C|)$) and Stage~2 (targeted $T_j$ on $U_k^{(1)}$ plus sorting) deterministically certify $72.0\%$--$82.1\%$ of candidates with zero false certifications across all $8{,}640$ screening evaluations ($2{,}880$ scenarios $\times$ $3$ budgets) while delivering substantial wall-clock speedups over both full-graph $T_j$ and vectorized $10^5$-trial Monte Carlo.}
+\label{fig:certified-screening}
+\end{figure*}
+
+In total wall-clock time across all 2,880 held-out scenarios at $f=0.20$, Two-Stage Screening completes in $39.02$~s vs.\ $77.92$~s for full-graph $T_j$ (\textbf{$2.00\times$ aggregate speedup}) and $727.55$~s for bit-packed $10^5$-trial Monte Carlo (\textbf{$18.6\times$ aggregate speedup}). At the graph-replicate level (reflecting typical per-instance savings across sizes), median speedups reach $2.24\times$ [IQR $1.93$] vs.\ full $T_j$ and $56.2\times$ [IQR $49.8$] vs.\ Monte Carlo (peaking at $8.26\times$ and $132.2\times$ on Layered DAGs at $f=0.10$). To reconcile the asymptotic complexity in Section~\ref{sec:screening} with the frozen harness timings: while standalone Stage~1 requires $O(|V|+|E|)$ propagation plus $O(|C|\log|C|)$ bound sorting, the multi-budget benchmark harness computes candidate extraction, width summaries, and the initial Stage~1 sort once outside the per-budget timer (amortized across $f\in\{0.10,0.20,0.30\}$); reported screening runtimes and speedups therefore reflect solver-core comparisons on the same pre-validated CSR graphs---measuring full-graph $T_j$ and $10^5$-trial Monte Carlo nodewise score computation (excluding graph preparation and post-solve top-$k$ ranking) against Two-Stage scalar propagation, per-budget partitioning, and Stage~2 refinement (including Stage~2 threshold re-sorting, while excluding the one-time initial Stage~1 sort)---rather than full standalone end-to-end top-$k$ pipelines. Because $O(|C|\log|C|)$ candidate sorting is sub-millisecond at the held-out sizes ($|V|\le 250$; complete node ranking adds only $0.752$~ms even at $|V|=1{,}000$ in Section~\ref{sec:scalability}), both the amortized initial Stage~1 sort and the baselines' omitted post-solve top-$k$ sort are negligible relative to full-graph $T_j$ ($77.92$~s aggregate) and $10^5$-trial Monte Carlo ($727.55$~s aggregate). Under low-to-moderate weights $w\le 0.25$, Stage~2 deterministically resolves $86.8\%$--$90.1\%$ of candidates ($f=0.20$), falling to $64.9\%$ ($w=0.50$) and $53.7\%$ ($w=0.75$) where high-weight reconvergence legitimately necessitates selective Monte Carlo follow-up on $U_k^{(2)}$.
+
+\subsection{Self-Diagnosing Bracket-Width Reliability (\texorpdfstring{$W_j$}{Wj})}
+
+Figure~\ref{fig:w-diagnosis} evaluates whether the zero-cost scalar width $W_j = R_j - M_j$ reliably predicts distortion and ranking vulnerability without access to $\pi_j$. A sharp structural distinction emerges between \emph{scenario-level safety gating} and \emph{nodewise slack ranking}:
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_v2_w_self_diagnosis.pdf}
+\caption{Self-diagnosing reliability of zero-cost bracket width $W_j = R_j - M_j$ across 2,880 held-out scenarios. Scenario-level $W_{\max}$ achieves $100\%$ recall across evaluated interval-resolved reversal scenarios ($\rho=0.677$), whereas nodewise correlation with upper slack is modest ($\rho=0.229$) because lower-bound slack $\pi_j-M_j$ dominates $W_j$.}
+\label{fig:w-diagnosis}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{High-recall reversal gating via $W_{\max}$:} Across the 2,880 held-out scenarios, $W_{\max} = \max_{j\in V} W_j$ correlates strongly with reversal incidence (Spearman $\rho = 0.677$). Applying a conservative trigger of $W_{\max} \ge 0.10$ achieves \textbf{$100.0\%$ recall} (capturing all $696/696$ reversal scenarios with zero false negatives, precision $33.3\%$, flagging $72.6\%$ of scenarios) while identifying $788/2{,}880$ ($27.4\%$) evaluated scenarios below threshold with zero observed interval-resolved reversals; even $W_{\max} \ge 0.05$ maintains $100.0\%$ recall.
+\item \textbf{Modest nodewise slack and regret prediction:} Within a graph, nodewise Spearman correlation between $W_j$ and actual upper slack $R_j - \pi_j$ averages only $0.229 \pm 0.151$, and scenario-level regret correlation with $W_{\mathrm{mean}}$ ($\rho=0.281$) or boundary-band $W$ ($\rho=0.284$; recall $77.7\%$--$86.6\%$ at threshold $0.01$) is moderate. Because $W_j = (R_j - \pi_j) + (\pi_j - M_j)$ and $\pi_j - M_j$ accounts for $94.7\%$ of scalar width on average, large $W_j$ can arise either from benign multi-source accumulation (independent paths) or from true shared-ancestry inflation. Consequently, $W_j$ functions best as a conservative \emph{necessary-condition stop-or-refine gate} paired with Two-Stage Screening rather than a direct surrogate for pointwise upper slack.
+\end{itemize}
+
+\subsection{Heterogeneous-Weight Sensitivity (\texorpdfstring{$n=120$}{n=120}) and \texorpdfstring{$10^6$}{1M}-Trial Audits (\texorpdfstring{$n=48$}{n=48})}
+
+Table~\ref{tab:v2-hetero-audits} and Figure~\ref{fig:hetero-audit} present the two targeted robustness suites. In Part~A (120 held-out heterogeneous-weight scenarios paired against uniform $w=0.20$ across 60 graph replicates), introducing edge-weight dispersion ($w\in\{0.10,0.20,0.30\}$, exact mean $0.20$) \emph{improves} both bracket tightness and deterministic screening: mean $W_j$ tightens by $-0.0070$, $R_j - T_j$ tightens by $-0.0025$, $R_j$ regret improves by $-0.0011$, Spearman $\rho$ rises by $+0.0023$, and deterministic Stage~1 and Stage~2 resolution jump by $+14.9$~pp and $+3.3$~pp (driven by broken score symmetries, especially $+21.9$~pp Stage~1 gain on Preferential Attachment). Thus uniform-weight benchmarks represent a conservative stress test for screening resolution.
+
+\input{tables/table_v2_hetero_and_audits.tex}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_v2_hetero_and_precision_audit.pdf}
+\caption{Robustness checks: (left) paired heterogeneous-weight minus uniform $w=0.20$ replicate deltas ($n=120$) showing tighter brackets and higher Stage~1 resolution under weight dispersion; (right) independent $10^6$- vs.\ $10^5$-trial Monte Carlo precision audits ($n=48$, seed 1001, $w\in\{0.05,0.10\}$) confirming $100\%$ interval overlap and zero reversals.}
+\label{fig:hetero-audit}
+\end{figure*}
+
+In Part~B (48 independent $10^6$-trial precision audits at $w\in\{0.05,0.10\}$), shrinking Hoeffding half-widths from $h_{100\mathrm{k}}=0.0063$ to $h_{1\mathrm{M}}=0.0020$ confirms stability of the $10^5$-trial reference across the 48 audited low-weight scenarios: mean $|\widehat{\pi}_{100\mathrm{k}} - \widehat{\pi}_{1\mathrm{M}}| = 0.00038$ (scenario-average max $0.0026$; overall worst node $0.00475$), $100.0\%$ of nodes fall inside $h_{100\mathrm{k}}$ and inside $h_{100\mathrm{k}} + h_{1\mathrm{M}}$, $97.3\%$ fall inside $h_{1\mathrm{M}}$ alone, and $2{,}213$ additional pairs become resolved ($305{,}552 \to 307{,}765$; pooled resolved fraction $91.70\% \to 92.37\%$) with $0$ reversals, $0$ empty intersections, and $0$ false certifications. Importantly, $R_j$'s estimated $f=0.20$ regret across these 48 low-weight scenarios drops from $0.00138$ under $10^5$ trials to $0.00038$ under $10^6$ trials, indicating that most apparent low-weight regret at $N=10^5$ reflects finite-sample Monte Carlo noise rather than model bias.
+
+\subsection{Computational Scalability and Memory Footprint}
+\label{sec:scalability}
+
+Table~\ref{tab:v2-scalability} and Figure~\ref{fig:scalability} quantify single-core runtime (median [IQR] over 30 repetitions after 5 warmups) and isolated \texttt{tracemalloc} peak Python heap memory across sparse ($|E|=3|V|$, $|V|\le 1{,}000$), dense ($25\%$ DAG density, $|V|\le 250$, $|E|\le 7{,}781$), and paired $10^5$-trial Monte Carlo series.
+
+\input{tables/table_v2_scalability.tex}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_v2_scalability_sparse_dense.pdf}
+\caption{Computational scalability across sparse ($|E|=3|V|$) and dense ($25\%$ density) DAGs and paired $10^5$-trial bit-packed Monte Carlo references. The CSR GBBRPM kernel scales near-linearly ($b=1.045$ sparse, $b=1.022$ dense) with $\le 8.3$~KB propagation-kernel Python heap, whereas full-graph $T_j$ scales superlinearly ($b=1.853$).}
+\label{fig:scalability}
+\end{figure*}
+
+Log-log fits against $|V|+|E|$ confirm near-linear scaling for GBBRPM's CSR kernel on both sparse ($b=1.045$, $R^2=0.9982$; $0.058$~ms at 20N/60E to $3.27$~ms at 1,000N/3,000E) and dense DAGs ($b=1.022$, $R^2=0.9974$; $0.020$~ms to $2.52$~ms at 250N/7,781E), consuming just $0.5$--$8.3$~KB of propagation-kernel peak Python heap memory (complete node ranking adds $0.752$~ms and $37.7$~KB in the sparse 1,000N/3,000E case). By contrast, full-graph per-target $T_j$ scales superlinearly at $b=1.853$ ($R^2=0.9992$), reaching $1{,}225.0$~ms at 1,000N/3,000E, where Two-Stage Screening runs in $458.1$~ms ($2.67\times$ faster). Compared to DataFrame-based execution (\texttt{Core DF}, $131.2$~ms at 1,000N), the CSR backend accelerates propagation by $40\times$. On the paired $10^5$-trial Forward series ($w=0.50$, $B=0.50$), the vectorized \texttt{uint64} bit-packed Monte Carlo kernel sustains $186$--$245\times 10^6$ edge-trials/s ($16.4$--$268.8$~ms; $3.7$--$45.7$~MB peak heap), yet GBBRPM CSR remains $879\times$--$1{,}103\times$ faster and Two-Stage Screening remains $17.1\times$--$28.0\times$ faster while eliminating Monte Carlo sampling variance on all certified nodes.
+
+%% ============================================================================
+\section{Cross-Domain Instantiations and Evidence Boundaries}
+\label{sec:domains}
+%% ============================================================================
+
+To examine mechanism transfer without conflating structural feasibility with physical outcome validation, we apply the identical frozen engine across three real-world DAGs under strict two-gate eligibility rules: \emph{Gate~A} certifies structural readiness (validated DAG, traceable bounded inputs, verified hashes), while \emph{Gate~B} requires independent real-world outcome labels. All results are reported \emph{strictly non-pooled} (Table~\ref{tab:v2-domain-cases} and Figure~\ref{fig:domain-synthesis}), with zero bracket violations, zero Abbe violations, and zero false certifications across all 115 domain scenarios.
+
+\input{tables/table_v2_domain_cases.tex}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_v2_domain_synthesis.pdf}
+\caption{Strictly non-pooled cross-domain mechanism synthesis across three Gate-A topologies: (a) DPWH CDO Bitan-ag--Kolambog drainage reconvergence at \texttt{J\_AGORA\_CONF}; (b) npm \texttt{express@4.18.2} root exposure and isolated \texttt{qs}/\texttt{send} reconvergence; and (c) Caltech SoCal 28-Bus Component~2 exact radial-tree equivalence ($43/43$ scenarios, $\max|R-\pi|=2.2\times 10^{-16}$).}
+\label{fig:domain-synthesis}
+\end{figure*}
+
+\subsection{Urban Drainage: DPWH CDO Bitan-ag--Kolambog (Gate A PASS / Gate B FAIL)}
+
+Constructed from official Freedom of Information engineering records for Cagayan de Oro City \citep{upplanades2016,dpwh2026foi}, the verified Bitan-ag--Kolambog study DAG comprises 11 nodes and 11 directed reaches with Manning-verified ($<1\%$ error) hydraulic loading-to-capacity susceptibilities $S_{ij} = \min(1, L_{ij}/C_{ij}) \in [0.4639, 0.8471]$ (mean $0.6417$). Crucially, the network contains an engineered reconvergence diamond: flow bifurcating at \texttt{J\_AGORA\_SPLIT} travels along both the 2-hop main Bitan-ag trunk (via \texttt{J\_TRIB1\_CONF}) and the 1-hop Agora box-culvert diversion before reconverging at \texttt{J\_AGORA\_CONF} (PCSWMM junction \texttt{J5}).
+
+Across 67 Tier-2 stress-injection scenarios (63 exact enumeration + 4 $10^5$-trial Monte Carlo), 49 exact scenarios exhibit measurable positive reconvergence inflation at \texttt{J\_AGORA\_CONF}, peaking at $R - \pi = 0.0511$ under single-source injection at \texttt{J\_AGORA\_SPLIT} ($B=0.50$, $\tau=1.0$: $M=T=0.4236$, $\pi=0.4420$, $R=0.4931$, $H=0.5442$). Raising the same split disturbance to deterministic certainty ($B=1.0$) collapses inflation to exactly $R - \pi = 0.0$ ($R=\pi=0.8840$), replicating the analytical $b=1$ identity on real hydraulic weights. At $f=0.20$, Two-Stage Screening lifts deterministic candidate resolution from $94.3\%$ (Stage~1) to $98.8\%$ (Stage~2). \emph{Evidence boundary:} Gate~B fails because June~2025 flooding inspection hotspots are exploratory only; no confirmatory field-flooding validation is claimed, and no raw agency conduit tables or personally identifiable information are exported.
+
+\subsection{Software Dependency: npm \texorpdfstring{\texttt{express@4.18.2}}{express@4.18.2} (Gate A PASS / Gate B N/A)}
+
+Reversing dependency-to-dependent edges in the public \texttt{express@4.18.2} lockfile produces a single weakly connected 71-node, 128-edge DAG with 7 OSV advisory-backed roots (13 advisory matches mapped deterministically to $B_i\in\{0.25,0.50,0.75,1.00\}$, unit $S_{ij}=1.0$). Across the 5-point attenuation sweep $\tau\in\{0,0.25,0.50,0.75,1.0\}$, the root package \texttt{express@4.18.2} reaches verified exact risk $R(\tau=1.0) = 0.997528076171875$ against exact $\pi = 0.993408203125$ ($R - \pi = 0.004120$). Isolating the two shared-path reconvergence motifs quantifies substantial single-origin inflation masked by root saturation: \texttt{qs@6.11.0} reaches \texttt{express@4.18.2} both directly and via \texttt{body-parser@1.20.1} (isolated $\tau=1.0$: $R=0.7500$, exact $\pi=0.5000$, $R-\pi=0.2500$), while \texttt{send@0.18.0} reaches the root directly and via \texttt{serve-static@1.15.0} (isolated $\tau=1.0$: $R=0.4375$, exact $\pi=0.2500$, $R-\pi=0.1875$).
+
+In the separate 12-scenario controlled stochastic suite ($w\in\{0.05,\dots,0.75\}$, $B\in\{0.5,1.0\}$ on the 7 advisory roots), an important topological property surfaces: all 7 advisory roots occupy the top-most dependent subgraph (\texttt{cookie}, \texttt{path-to-regexp}, \texttt{qs}, \texttt{send} $\to$ \texttt{body-parser}, \texttt{serve-static} $\to$ \texttt{express@4.18.2}), leaving $0/64$ non-advisory candidates ($B_j=0$) downstream of any advisory root. Consequently, candidate-set screening resolution on $C$ is identically $0\%$ (all 64 candidates tie at $0$), whereas non-trivial reconvergence concentrates on the 7 advisory nodes and root under $B=0.5$ (root $W_{\max}=0.4821$, max upper slack $0.0063$). \emph{Evidence boundary:} Gate~B is N/A because OSV severities define local disturbance inputs $B_i$, not independent exploit or incident outcomes.
+
+\subsection{Electrical Distribution: Caltech SoCal 28-Bus Component~2 (Gate A PASS / Gate B FAIL)}
+
+Extracted from the Caltech SoCal 28-Bus digital-twin dataset \citep{xie2025}, Component~2 forms a verified 12-node, 11-edge radial arborescence ($\max$ in-degree $=1$, zero reconvergent nodes) parameterized by mean apparent-power loading over 24 phasor snapshots ($S_{ij}\in[0.0139,0.3949]$, mean $0.1909$). Across all 43 exact scenarios spanning disturbance location, load scaling, root severity, transmission sweeps, and multi-source injections, GBBRPM satisfies exact tree equivalence: $\max|R_j - \pi_j| = 2.22\times 10^{-16} < 10^{-12}$ and $\max|T_j - R_j| = 0.0$, with Stage~1 and Stage~2 identically resolving $75.3\%$ of candidates at $f=0.20$. \emph{Evidence boundary:} Gate~B fails because the telemetry captures a normal-operation post-switching window (after November~13, 2024); no fault-prediction or outage-validation claim is made, and raw phasor measurements are withheld per dataset redistribution terms.
+
+%% ============================================================================
+\section{Discussion, Practical Screening Guideline, and Threats to Validity}
+\label{sec:discussion}
+%% ============================================================================
+
+\subsection{Why Single-Pass \texorpdfstring{$R_j$}{Rj} Outranks Tighter Lower Bounds}
+
+A central empirical finding of this benchmark is that \emph{pointwise lower-bound refinement does not automatically improve fixed-budget prioritization}. Although $T_j$ eliminates all shared-ancestry overcounting and sits closer to $\pi_j$ than $M_j$, pruning non-maximizing paths under-estimates multi-path survival asymmetrically across nodes: a candidate fed by several moderate independent paths loses substantial probability mass in $T_j$ and Abbe's lower bound, whereas a candidate dominated by one strong path loses little. This asymmetric lower slack ($\pi_j - T_j = 0.0390$, $6.5\times$ larger than $R_j - \pi_j = 0.0060$) introduces far larger ranking distortions (regret $0.1483$ for $T_j$ and $0.2968$ for Abbe vs.\ $0.0074$ for $R_j$) than GBBRPM's mild one-sided overcounting. Unequal upper slack triggers measurable pairwise reversals predominantly in dense, high-weight reconvergent regimes ($w \ge 0.50$, where resolved-pair reversal rates reach $0.56\%$--$0.61\%$), and across all $2{,}880$ scenarios occurs more than twice as frequently under uncertain sources $B=0.5$ ($466/1{,}440$ or $32.4\%$, pooled pair rate $0.313\%$) as under deterministic sources $B=1.0$ ($230/1{,}440$ or $16.0\%$, pooled pair rate $0.082\%$). Unlike the matched-branch controls---where $b=1$ splits immediately across unit-weight edges into disjoint branches and eliminates inflation---general multi-hop DAGs still exhibit residual upper slack at $B=1.0$ (mean $R_j - \pi_j = 0.0012$) because upstream edge attenuation ($w<1$) renders intermediate branching nodes stochastically uncertain ($\pi_v \in (0,1)$) before paths diverge and reconverge.
+
+\subsection{Operational Stop-or-Refine Screening Guideline}
+
+Synthesizing our held-out and scalability results yields a concrete, falsifiable workflow for practitioners screening large DAGs:
+\begin{enumerate}
+\item \textbf{Run Stage~1 ($O(|V|+|E|)$ CSR pass plus $O(|C|\log|C|)$ sorting):} Compute $R_j$, $M_j$, $W_j$, and $[I_k^{(1)}, O_k^{(1)}, U_k^{(1)}]$ in milliseconds. If $U_k^{(1)} = \emptyset$, stop immediately with an exact top-$k$ certificate. Across the evaluated held-out suite, $W_{\max} < 0.10$ identified $788$ scenarios with zero observed interval-resolved reversals (and $W_{\max} < 0.05$ provides an even stricter heuristic trigger), supporting low-stakes triage while reserving mathematical certification for bracket-based $I_k^{(s)}/O_k^{(s)}$ decisions.
+\item \textbf{Run Stage~2 on $U_k^{(1)}$ only:} Whenever $U_k^{(1)} \ne \emptyset$, compute targeted in-arborescence bounds $T_j$ strictly for $j\in U_k^{(1)}$. This resolves roughly $72\%$--$90\%$ of candidates deterministically at $2.0\times$--$8.3\times$ speedup over full-graph $T_j$ without Monte Carlo noise.
+\item \textbf{Invoke selective bit-packed Monte Carlo only on $U_k^{(2)}$:} Reserve stochastic sampling strictly for the residual boundary band $U_k^{(2)}$---which concentrates in high-weight reconvergent networks ($w\ge 0.50$) or exact-tie subgraphs---using Hoeffding intervals intersected with $[T_j, R_j]$ to quantify remaining ambiguity transparently.
+\end{enumerate}
+
+\subsection{Unfavorable Regimes and Threats to Validity}
+
+\paragraph{High-Weight Reconvergent Regimes and Unresolved Pairs}
+Our benchmark deliberately retains unfavorable operating regimes rather than filtering them out. Across the two high-weight strata $w\in\{0.50,0.75\}$ ($480$ scenarios each across $B\in\{0.5,1.0\}$, totaling $960$ scenarios), mean $W_j$ reaches $0.22$--$0.33$, Stage~2 resolution drops to $53.7\%$--$64.9\%$, and $694/960$ scenarios ($359/480$ at $w=0.50$ and $335/480$ at $w=0.75$) experience at least one interval-resolved reversal, while across all $2{,}880$ scenarios ($1{,}440$ per source setting), reversal-bearing scenarios are more than twice as frequent at $B=0.5$ ($466/1{,}440$ or $32.4\%$, pooled pair rate $0.313\%$) as at $B=1.0$ ($230/1{,}440$ or $16.0\%$, pooled pair rate $0.082\%$). Furthermore, $13.30\%$ of all candidate pairs remain unresolved at $N=10^5$ due to tight probability spacing below $2h$; our 48 $10^6$-trial audits confirm that tighter sampling resolves additional pairs ($+2{,}213$) without exposing hidden reversals, yet practitioners facing near-tied candidates must either accept certified indifference or increase $N$.
+
+\paragraph{Empty Hoeffding Intersections}
+Recording empty intersections without silent repair surfaced 1 non-candidate source node in 720 dev DAGs and 1 non-candidate source node in the 3,012 primary held-out runs (2,880 uniform DAG, 120 heterogeneous DAG, and 12 Express~4.18.2 stochastic scenarios; $0$ candidate nodes). Because $h$ in Eq.~\eqref{eq:hoeffding} controls per-scenario family-wise error at $\alpha=0.05$ across $|V|$ nodes, observing two minor exceedances across 3,756 stochastic runs is statistically expected and validates honest statistical reporting.
+
+\paragraph{Scope Boundaries: Acyclicity, Primitive Independence, and Non-Candidate Topology}
+Proposition~\ref{prop:bracket} and Algorithm~\ref{alg:screening} require finite DAGs (A1) and independent Bernoulli primitives (A3--A4). Looped pipe networks with hydraulic backwater, cyclic software dependencies, common-cause external shocks, or inhibitory interactions fall outside GBBRPM~v1 and trigger fail-closed rejection rather than heuristic cycle breaking. Likewise, the Express~4.18.2 stochastic suite demonstrates that when all local disturbances sit near the topological sink (top-most dependents), zero-local-input candidate screening over $C=\{B_j=0\}$ is uninformative because $C$ is unreachable; in such graphs, prioritization must explicitly incorporate local-origin nodes. Finally, Gate~B failure in both physical infrastructure cases reminds readers that stochastic-benchmark fidelity does not substitute for empirical field calibration against observed floods or grid outages.
+
+%% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+%% ============================================================================
+
+We presented a pre-registered, version-frozen empirical benchmark of receiving-state risk brackets and Two-Stage Deterministic Certified Top-$k$ Screening on directed acyclic graphs. Across 4,316 primary scenarios, 48 independent $10^6$-trial precision audits, and 115 strictly non-pooled real-domain runs, the bracket $M_j \le T_j \le \pi_j \le R_j \le H_j$ held with zero violations and zero false certifications. On 2,880 held-out uniform DAG scenarios, single-pass GBBRPM ($R_j$) achieved $20\times$--$40\times$ lower fixed-budget top-$k$ regret ($0.0074$) than target-specific tree ($0.1483$) and Abbe ($0.2968$) lower bounds, while Two-Stage Certified Screening resolved $78.9\%$ of candidates deterministically with solver-core aggregate speedups (excluding shared graph preparation and initial Stage~1 sorting) of $2.00\times$ over full-graph $T_j$ and $18.6\times$ over vectorized $10^5$-trial Monte Carlo. Combined with linear $O(|V|+|E|)$ CSR scaling (propagation kernel $\le 8.3$~KB heap) and $100\%$-recall empirical reversal gating via $W_{\max}$ across the evaluated suite, this architecture offers a fast, self-diagnosing, and falsifiable foundation for comparative risk screening on acyclic networks. Future work will address strongly connected component condensation for cyclic feedback networks, correlated shock models beyond Harris--FKG independence, and longitudinal Gate-B field validation when independent physical outcome logs become available.
+
+%% ============================================================================
+\section*{CRediT Authorship Contribution Statement}
+%% ============================================================================
+
+\textbf{John Cyril G. Espina:} Conceptualization, Methodology, Formal analysis, Software, Investigation, Data curation, Visualization, Writing -- original draft, Writing -- review \& editing.
+\textbf{Glenn Mark R. Anino:} Data curation (urban drainage domain verification), Investigation, Writing -- review \& editing.
+\textbf{Den Jester B. Antonio:} Validation, Software verification, Independent replication audit, Writing -- review \& editing.
+\textbf{John Jaybird L. Casia:} Resources, Literature verification, Writing -- review \& editing.
+\textbf{Sophia Marie M. Flores:} Project administration, Data curation, Compliance and reproducibility auditing, Writing -- review \& editing.
+
+%% ============================================================================
+\section*{Declaration of Competing Interest}
+%% ============================================================================
+
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+%% ============================================================================
+\section*{Data and Code Availability}
+%% ============================================================================
+
+All core engine code, benchmark harnesses, test suites, synthetic generators, public software dependency inputs (\texttt{express@4.18.2}), and non-restricted aggregate results are openly archived at \url{https://github.com/gbbrpm-lab/gbbrpm-experiments} under immutable Git tags \texttt{v2.0.0-protocol-freeze} (commit \texttt{0b986e4}) and \texttt{v2.0.0-heldout-eval} (commit \texttt{76ae58c}), with SHA-256 checksums for all figures, tables, and input summaries recorded in \texttt{results/paper\_v2/paper\_v2\_manifest.json}. Raw conduit tables from the DPWH Regional Office~X Freedom of Information release (\texttt{FOI-REQ-2026-7383}) and raw phasor telemetry from the Caltech SoCal 28-Bus dataset \citep{xie2025} are excluded from public redistribution under agency and dataset access restrictions; only non-identifying aggregate metrics and cryptographic hashes of the local input manifests are published, and qualified researchers may request the source datasets directly from DPWH RO-X and the Caltech SoCal 28-Bus authors.
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,5 @@
+- Pre-registered 4,316-scenario benchmark yields zero bracket or screening errors.
+- Single-pass GBBRPM cuts top-k regret to 0.0074 vs. 0.1483 (tree) & 0.2968 (Abbe).
+- Two-Stage Screening certifies 78.9% of top-k candidates with zero MC sampling.
+- Bit-packed CSR engine scales linearly in O(|V|+|E|), speeding screening 18.6x.
+- Zero-cost bracket width W_max flags 100% of evaluated reversal-prone DAGs.

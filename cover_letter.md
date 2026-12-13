@@ -1,9 +1,9 @@
 # Cover Letter
 
-**Date:** December 1, 2026  
+**Date:** December 13, 2026  
 **To:** Editorial Board, *Reliability Engineering & System Safety* (Elsevier)  
-**From:** John Cyril G. Espina (Corresponding Author), Glenn Mark R. Anino, Den Jester B. Antonio, John Jaybird L. Casia, and Sophia Marie M. Flores  
-Department of Computer Science, College of Information Technology and Computing, University of Science and Technology of Southern Philippines, Cagayan de Oro City, Philippines  
+**From:** John Cyril G. Espina (Corresponding Author), Glenn Mark R. Anino, Den Jester B. Antonio, John Jaybird L. Casia, Sophia Marie M. Flores, Junar A. Landicho, and Junrie Matias  
+Department of Computer Science, College of Information Technology and Computing, University of Science and Technology of Southern Philippines, Cagayan de Oro City, Philippines; and Department of Computer Science, Caraga State University, Butuan City, Philippines  
 **Email:** espina.johncyril@ustp.edu.ph  
 
 ---
@@ -24,7 +24,7 @@ Rather than claiming newly invented aggregation operators or correlation inequal
 4. **Linear scalability and transparent unfavorable regimes:** The compressed sparse row (CSR) propagation kernel scaled near-linearly ($b=1.045$ sparse, $b=1.022$ dense; $\le 8.3$ KB peak heap), while zero-cost bracket width $W_{\max}$ flagged $100\%$ of evaluated reversal-prone scenarios. We transparently document unfavorable high-weight reconvergence ($w \in \{0.50, 0.75\}$), unresolved pairs ($13.30\%$), and strict Gate-A/Gate-B evidence boundaries across three non-pooled real topologies (DPWH urban drainage, npm `express@4.18.2`, and Caltech SoCal 28-Bus Component 2).
 
 ### Declarations
-We confirm that this manuscript is original, has not been published elsewhere, and is not under consideration by any other journal. All five authors have reviewed and approved the final version and declared no competing interests. All public code, frozen manifests, and reproducible benchmark pipelines are openly archived at `https://github.com/gbbrpm-lab/gbbrpm-experiments`, with restricted third-party infrastructure records transparently excluded under agency and dataset licensing terms.
+We confirm that this manuscript is original, has not been published elsewhere, and is not under consideration by any other journal. All seven authors have reviewed and approved the final version and declared no competing interests. All public code, frozen manifests, and reproducible benchmark pipelines are openly archived at `https://github.com/gbbrpm-lab/gbbrpm-experiments`, with restricted third-party infrastructure records transparently excluded under agency and dataset licensing terms.
 
 Thank you for considering our manuscript. We look forward to the editorial review process.
 

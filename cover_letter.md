@@ -1,7 +1,7 @@
-# Cover Letter
+# Cover Letter — GBBRPM Journal Manuscript
 
 **Date:** December 23, 2026  
-**To:** Editorial Board, *Reliability Engineering & System Safety* (Elsevier)  
+**To:** Editorial Board, *[Target Journal Name]*  
 **From:** John Cyril G. Espina (Corresponding Author), Glenn Mark R. Anino, Den Jester B. Antonio, John Jaybird L. Casia, Sophia Marie M. Flores, Junar A. Landicho, and Junrie Matias  
 Department of Computer Science, College of Information Technology and Computing, University of Science and Technology of Southern Philippines, Cagayan de Oro City, Philippines; and Department of Computer Science, Caraga State University, Butuan City, Philippines  
 **Email:** espina.johncyril@ustp.edu.ph  
@@ -10,12 +10,12 @@ Department of Computer Science, College of Information Technology and Computing,
 
 Dear Editors,
 
-We are pleased to submit our original research manuscript entitled **"Receiving-State Risk Brackets and Two-Stage Deterministic Certified Top-$k$ Screening on Directed Acyclic Graphs: Theory and a Protocol-Frozen Empirical Benchmark"** for consideration in *Reliability Engineering & System Safety* (subscription / no-APC track).
+We are pleased to submit our original research manuscript (**GBBRPM Journal Manuscript**), entitled **"Receiving-State Risk Brackets and Two-Stage Deterministic Certified Top-$k$ Screening on Directed Acyclic Graphs: Theory and a Protocol-Frozen Empirical Benchmark"**, for consideration in *[Target Journal Name]*.
 
 ### Scientific Motivation and Theoretical Contributions
 Evaluating and prioritizing downstream exposure across directed acyclic infrastructure, software dependency, and reliability networks requires balancing tractability against shared-ancestry reconvergence distortion. Because exact single-node receiving-state inference under independent Bernoulli live-edge transmission is $\#\mathrm{P}$-hard (Valiant, 1979; Provan & Ball, 1983), classical reliability factoring branches in exponential $2^{|E|}$ state space while fixed-budget Monte Carlo simulation scales poorly for repeated screening. Conversely, single-pass complement-product propagators run in linear $O(|V|+|E|)$ time but lack formal ranking certificates when paths from uncertain ancestors reconverge.
 
-Rather than claiming newly invented t-conorm operators or merely assembling established bounds, this manuscript explicitly separates classical foundations from four new theoretical and algorithmic results tailored to the receiving-state bracket $M_j \le T_j \le \pi_j \le R_j \le H_j$ (Proposition 1) and **Two-Stage Deterministic Certified Top-$k$ Screening** (Proposition 2):
+Rather than claiming newly invented t-conorm operators or merely combining established inequalities, this manuscript explicitly separates classical foundations from four new theoretical and algorithmic results tailored to the receiving-state bracket $M_j \le T_j \le \pi_j \le R_j \le H_j$ (Proposition 1) and **Two-Stage Deterministic Certified Top-$k$ Screening** (Proposition 2):
 1. **Exact Recursive Harris--FKG Error-Propagation Law & Sharp Topological Collapse (Theorem 1):** Establishes the exact local-plus-propagated upper-slack identity, an exact 2-branch reconvergent diamond identity $R_j - \pi_j = (1-B_j)\pi_u(1-\pi_u)u_1 u_2$ matching our real-domain drainage and npm residuals identically, and a three-tier topological collapse hierarchy.
 2. **Exact Full-Tree Losslessness of Two-Stage Screening (Theorem 2):** Proves that restricting expensive per-target in-arborescence bounds $T_j$ strictly to the Stage-1 uncertified band $U_k^{(1)}$ produces the *exact same* certified partition $(I_k^{(2)}, O_k^{(2)}, U_k^{(2)}) = (I_k^{(T)}, O_k^{(T)}, U_k^{(T)})$ as full-graph $T_j$ screening for every $\epsilon \ge 0$---even when $\ell_{(k)}^{(2)} < T_{(k)}$ strictly---while cutting complexity to $O((1+|U_k^{(1)}|)(|V|+|E|) + |C|\log|C|)$.
 3. **Zero-MC Deterministic Top-$k$ Regret Certificate & One-Sided Margin Immunity (Theorem 3):** Links upper-bound and lower-bound slack asymmetry directly to fixed-budget top-$k$ selection regret and explains why $R_j$ achieves $20\times$--$40\times$ lower regret than tighter lower-bound rankers.
@@ -29,7 +29,7 @@ All empirical benchmarks were pre-specified and protocol-frozen prior to held-ou
 4. **Linear scalability, out-of-sample $W_{\max}$ transfer, and explicit Gate-A/Gate-B boundaries:** The CSR propagation kernel scaled near-linearly ($b=1.045$ sparse, $b=1.022$ dense; $\le 8.3$~KB kernel heap excluding pre-built CSR arrays). No-extra-pass $W_{\max} \ge 0.10$ calibrated on dev (`100%` recall, `27.2%` cleared) transferred untouched to held-out (`100%` recall, `0` false negatives, `27.4%` cleared, `33.3%` precision). Three strictly non-pooled Gate-A domain instantiations (DPWH urban drainage design DAG, npm `express@4.18.2`, and Caltech SoCal 28-Bus Component 2 radial out-tree) confirmed Theorem 1 exactness alongside explicit Gate-B boundaries.
 
 ### Declarations and Editorial Compliance
-We confirm that this manuscript is original, has not been published elsewhere, and is not under consideration by any other journal. All seven authors have reviewed and approved the final version, adhere strictly to the 14-role NISO/Elsevier CRediT taxonomy, and declare no competing interests. Mandatory Funding, Generative AI disclosure, Competing Interest, and Data and Code Availability statements are included in the manuscript, and the Abstract strictly complies with the $\le 250$-word limit. All public code, frozen manifests, and reproducible pipelines are openly archived at `https://github.com/gbbrpm-lab/gbbrpm-experiments`, with restricted third-party infrastructure records transparently excluded under agency and dataset licensing terms.
+We confirm that this manuscript is original, has not been published elsewhere, and is not under consideration by any other journal. All seven authors have reviewed and approved the final version, adhere strictly to the 14-role NISO CRediT taxonomy, and declare no competing interests. Mandatory Funding, Generative AI disclosure, Competing Interest, and Data and Code Availability statements are included in the manuscript, and the Abstract strictly complies with the $\le 250$-word limit. All public code, frozen manifests, and reproducible pipelines are openly archived at `https://github.com/gbbrpm-lab/gbbrpm-experiments`, with restricted third-party infrastructure records transparently excluded under agency and dataset licensing terms.
 
 Thank you for considering our manuscript. We look forward to the editorial review process.
 

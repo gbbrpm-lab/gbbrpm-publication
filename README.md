@@ -1,24 +1,24 @@
-# GBBRPM Publication — Elsevier Paper 1
+# GBBRPM Journal Manuscript
 
-Source files and compiled PDF for **Paper 1**, prepared for *Reliability Engineering & System Safety* (Elsevier):
+Source files and compiled PDF for the **GBBRPM Journal Manuscript**:
 
 > **Receiving-State Risk Brackets and Two-Stage Deterministic Certified Top-$k$ Screening on Directed Acyclic Graphs: Theory and a Protocol-Frozen Empirical Benchmark**  
 > John Cyril G. Espina\*, Glenn Mark R. Anino, Den Jester B. Antonio, John Jaybird L. Casia, Sophia Marie M. Flores, Junar A. Landicho, and Junrie Matias  
 > Department of Computer Science, College of Information Technology and Computing, University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro City, Philippines  
 > Department of Computer Science, Caraga State University, Butuan City, Philippines
 
-- **Document class:** `elsarticle` (`5p,times,twocolumn,authoryear`), 20 pages, `elsarticle-harv` bibliography style
-- **Compiled manuscript:** [`paper1_elsevier.pdf`](paper1_elsevier.pdf)
+- **Document class:** `elsarticle` (`5p,times,twocolumn,authoryear`), 20 pages, `elsarticle-harv` bibliography style (venue-neutral `\journal{}` footer ready for target-journal selection)
+- **Compiled manuscript:** [`main.pdf`](main.pdf)
 
 ## Repository Structure
 
 ```text
 gbbrpm-publication/
-├── paper1_elsevier.tex       # Main Elsevier elsarticle manuscript source (Propositions 1-2, Theorems 1-3, Remark 1)
-├── paper1_elsevier.pdf       # Compiled 20-page manuscript PDF (elsarticle 5p twocolumn)
+├── main.tex                  # Main journal manuscript LaTeX source (Propositions 1-2, Theorems 1-3, Remark 1)
+├── main.pdf                  # Compiled 20-page manuscript PDF (elsarticle 5p twocolumn)
 ├── references.bib            # BibTeX bibliography (50 verified entries, elsarticle-harv)
-├── highlights.txt            # Elsevier submission highlights (5 bullets, <= 85 chars each)
-├── cover_letter.md           # Editorial submission cover letter
+├── highlights.txt            # Submission highlights (5 bullets, <= 85 chars each)
+├── cover_letter.md           # Venue-neutral editorial submission cover letter template
 ├── figures/                  # 8 publication-ready vector PDF figures (fig_v2_*.pdf)
 └── tables/                   # 7 LaTeX result tables (table_v2_*.tex) + 3 inline tables (positioning, assumptions, regime map)
 ```
@@ -43,10 +43,10 @@ Requires a standard TeX distribution (TeX Live or MiKTeX) with `elsarticle`, `am
 From the repository root:
 
 ```bash
-pdflatex -interaction=nonstopmode paper1_elsevier.tex
-bibtex paper1_elsevier
-pdflatex -interaction=nonstopmode paper1_elsevier.tex
-pdflatex -interaction=nonstopmode paper1_elsevier.tex
+pdflatex -interaction=nonstopmode main.tex
+bibtex main
+pdflatex -interaction=nonstopmode main.tex
+pdflatex -interaction=nonstopmode main.tex
 ```
 
 Clean LaTeX build intermediates (`.aux`, `.bbl`, `.blg`, `.log`, `.out`, `.spl`, `.fls`, `.fdb_latexmk`, `.synctex.gz`) after verifying the build; all intermediate extensions are listed in `.gitignore`.
